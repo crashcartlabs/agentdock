@@ -1,0 +1,26 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+  background: #f8fafc;
+}
+
+body {
+  margin: 0;
+  background:
+    radial-gradient(circle at top left, rgba(21, 94, 239, 0.12), transparent 30rem),
+    #f8fafc;
+  color: #101828;
+}
+
+pre {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+:focus-visible {
+  outline: 3px solid #84caff;
+  outline-offset: 2px;
+}

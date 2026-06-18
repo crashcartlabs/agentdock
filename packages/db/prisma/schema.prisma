@@ -1,0 +1,384 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum MembershipRole {
+  owner
+  admin
+  reviewer
+  operator
+  viewer
+}
+
+enum WorkspaceRiskProfile {
+  low
+  medium
+  high
+}
+
+enum AgentType {
+  claude_code
+  codex
+  gemini
+  openhands
+  langgraph
+  openai_agents_sdk
+  custom
+}
+
+enum AgentStatus {
+  offline
+  online
+  busy
+  blocked
+  error
+}
+
+enum AgentSessionStatus {
+  starting
+  running
+  waiting_for_human
+  completed
+  failed
+  cancelled
+}
+
+enum TaskStatus {
+  not_started
+  ongoing
+  blocked
+  waiting_for_human
+  completed
+  rejected
+  cancelled
+}
+
+enum AssigneeType {
+  human
+  agent
+}
+
+enum MessageSenderType {
+  human
+  agent
+  system
+}
+
+enum ApprovalRiskLevel {
+  low
+  medium
+  high
+  critical
+}
+
+enum ApprovalActionType {
+  shell_command
+  file_edit
+  git_operation
+  deployment
+  database_change
+  network_request
+  mcp_tool_call
+  custom
+}
+
+enum ApprovalStatus {
+  pending
+  approved
+  rejected
+  edited
+  expired
+  cancelled
+}
+
+enum ArtifactType {
+  plan
+  diff
+  log
+  screenshot
+  test_result
+  document
+  code_snippet
+  migration
+  other
+}
+
+enum AuditActorType {
+  human
+  agent
+  system
+}
+
+enum IntegrationType {
+  slack
+  discord
+  github
+  linear
+  jira
+  webhook
+  email
+}
+
+model User {
+  id           String        @id @default(cuid())
+  email        String        @unique
+  name         String
+  passwordHash String?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  memberships  Membership[]
+  taskMessages TaskMessage[]
+  decisions    ApprovalRequest[] @relation("ApprovalDecider")
+  auditEvents  AuditEvent[]
+  assignedTasks Task[]       @relation("AssignedUserTasks")
+}
+
+model Organization {
+  id          String       @id @default(cuid())
+  name        String
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  memberships Membership[]
+  workspaces  Workspace[]
+  auditEvents AuditEvent[]
+}
+
+model Membership {
+  id             String         @id @default(cuid())
+  userId         String
+  organizationId String
+  role           MembershipRole
+  createdAt      DateTime       @default(now())
+  user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, organizationId])
+  @@index([organizationId, role])
+}
+
+model Workspace {
+  id             String               @id @default(cuid())
+  organizationId String
+  name           String
+  slug           String
+  description    String?
+  riskProfile    WorkspaceRiskProfile @default(medium)
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+  organization   Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  agents         Agent[]
+  sessions       AgentSession[]
+  tasks          Task[]
+  approvals      ApprovalRequest[]
+  artifacts      Artifact[]
+  policies       Policy[]
+  auditEvents    AuditEvent[]
+  integrations   Integration[]
+
+  @@unique([organizationId, slug])
+  @@index([organizationId])
+}
+
+model Agent {
+  id          String        @id @default(cuid())
+  workspaceId String
+  name        String
+  type        AgentType
+  status      AgentStatus   @default(offline)
+  lastSeenAt  DateTime?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  workspace   Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  tokens      AgentToken[]
+  sessions    AgentSession[]
+  assignedTasks Task[]      @relation("AssignedAgentTasks")
+  messages    TaskMessage[]
+  approvals   ApprovalRequest[]
+  auditEvents AuditEvent[]
+
+  @@index([workspaceId, status])
+}
+
+model AgentToken {
+  id        String    @id @default(cuid())
+  agentId   String
+  tokenHash String    @unique
+  scopes    String[]
+  expiresAt DateTime?
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+  agent     Agent     @relation(fields: [agentId], references: [id], onDelete: Cascade)
+
+  @@index([agentId, revokedAt])
+}
+
+model AgentSession {
+  id           String             @id @default(cuid())
+  workspaceId  String
+  agentId      String
+  title        String
+  status       AgentSessionStatus @default(starting)
+  branchName   String?
+  worktreePath String?
+  startedAt    DateTime           @default(now())
+  endedAt      DateTime?
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+  workspace    Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  agent        Agent              @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  tasks        Task[]
+  approvals    ApprovalRequest[]
+  artifacts    Artifact[]
+
+  @@index([workspaceId, status])
+  @@index([agentId, status])
+}
+
+model Task {
+  id               String        @id @default(cuid())
+  workspaceId      String
+  agentSessionId   String?
+  title            String
+  body             String
+  status           TaskStatus    @default(not_started)
+  assigneeType     AssigneeType
+  assigneeUserId   String?
+  assigneeAgentId  String?
+  priority         String        @default("normal")
+  dueAt            DateTime?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+  workspace        Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  agentSession     AgentSession? @relation(fields: [agentSessionId], references: [id], onDelete: SetNull)
+  assigneeUser     User?         @relation("AssignedUserTasks", fields: [assigneeUserId], references: [id], onDelete: SetNull)
+  assigneeAgent    Agent?        @relation("AssignedAgentTasks", fields: [assigneeAgentId], references: [id], onDelete: SetNull)
+  messages         TaskMessage[]
+  approvals        ApprovalRequest[]
+  artifacts        Artifact[]
+
+  @@index([workspaceId, status])
+  @@index([agentSessionId])
+  @@index([assigneeAgentId])
+  @@index([assigneeUserId])
+}
+
+model TaskMessage {
+  id         String            @id @default(cuid())
+  taskId     String
+  senderType MessageSenderType
+  userId     String?
+  agentId    String?
+  body       String
+  createdAt  DateTime          @default(now())
+  task       Task              @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  user       User?             @relation(fields: [userId], references: [id], onDelete: SetNull)
+  agent      Agent?            @relation(fields: [agentId], references: [id], onDelete: SetNull)
+
+  @@index([taskId, createdAt])
+}
+
+model ApprovalRequest {
+  id                 String             @id @default(cuid())
+  workspaceId        String
+  taskId             String?
+  agentSessionId     String?
+  agentId            String
+  title              String
+  summary            String
+  riskLevel          ApprovalRiskLevel
+  actionType         ApprovalActionType
+  proposedActionJson Json
+  policyDecisionJson Json
+  status             ApprovalStatus     @default(pending)
+  requestedAt        DateTime           @default(now())
+  decidedAt          DateTime?
+  decidedByUserId    String?
+  decisionReason     String?
+  expiresAt          DateTime?
+  workspace          Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  task               Task?              @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  agentSession       AgentSession?      @relation(fields: [agentSessionId], references: [id], onDelete: SetNull)
+  agent              Agent              @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  decidedBy          User?              @relation("ApprovalDecider", fields: [decidedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, status])
+  @@index([taskId])
+  @@index([agentSessionId])
+  @@index([agentId])
+}
+
+model Artifact {
+  id             String        @id @default(cuid())
+  workspaceId    String
+  taskId         String?
+  agentSessionId String?
+  type           ArtifactType
+  title          String
+  contentText    String?
+  fileUrl        String?
+  metadataJson   Json          @default("{}")
+  createdAt      DateTime      @default(now())
+  workspace      Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  task           Task?         @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  agentSession   AgentSession? @relation(fields: [agentSessionId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, createdAt])
+  @@index([taskId])
+  @@index([agentSessionId])
+}
+
+model Policy {
+  id          String    @id @default(cuid())
+  workspaceId String
+  name        String
+  enabled     Boolean   @default(true)
+  rulesJson   Json
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, enabled])
+}
+
+model AuditEvent {
+  id             String         @id @default(cuid())
+  organizationId String
+  workspaceId    String?
+  actorType      AuditActorType
+  actorUserId    String?
+  actorAgentId   String?
+  eventType      String
+  entityType     String
+  entityId       String
+  metadataJson   Json           @default("{}")
+  ipAddress      String?
+  userAgent      String?
+  createdAt      DateTime       @default(now())
+  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  workspace      Workspace?     @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
+  actorUser      User?          @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+  actorAgent     Agent?         @relation(fields: [actorAgentId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, createdAt])
+  @@index([workspaceId, createdAt])
+  @@index([eventType])
+  @@index([entityType, entityId])
+}
+
+model Integration {
+  id              String          @id @default(cuid())
+  workspaceId     String
+  type            IntegrationType
+  enabled         Boolean         @default(false)
+  configEncrypted String
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  workspace       Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, type])
+}

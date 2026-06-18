@@ -1,0 +1,14 @@
+{
+  "name": "agentdock-mock-agent",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "sh -c 'set -a; [ -f ../../.env ] && . ../../.env; set +a; tsx index.ts'",
+    "start": "sh -c 'set -a; [ -f ../../.env ] && . ../../.env; set +a; tsx index.ts'"
+  },
+  "devDependencies": {
+    "tsx": "^4.19.1",
+    "typescript": "^5.5.4"
+  }
+}

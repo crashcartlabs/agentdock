@@ -1,0 +1,46 @@
+rules:
+  - id: deny-secret-file-access
+    description: Deny access to .env files, private keys, and secrets directories.
+    pathRegex: "(^|/)(\\.env(\\..*)?|secrets/|id_rsa$|.*private.*key.*)$"
+    deny: true
+    riskLevel: critical
+  - id: approval-dangerous-shell
+    description: Require approval for rm -rf, sudo, chmod -R, or chown -R commands.
+    actionType: shell_command
+    commandRegex: "\\b(rm\\s+-rf|sudo|chmod\\s+-R|chown\\s+-R)\\b"
+    requireApproval: true
+    riskLevel: high
+  - id: approval-terraform-apply-destroy
+    description: Require approval for terraform apply or destroy.
+    commandRegex: "\\bterraform\\s+(apply|destroy)\\b"
+    requireApproval: true
+    riskLevel: critical
+  - id: approval-kubectl-prod-mutations
+    description: Require approval for kubectl delete/apply in production namespaces.
+    commandRegex: "\\bkubectl\\s+(delete|apply)\\b.*(prod|production)"
+    requireApproval: true
+    riskLevel: critical
+  - id: approval-unsafe-database-change
+    description: Require approval for DROP/TRUNCATE or DELETE statements without a WHERE clause.
+    actionType: database_change
+    commandRegex: "\\b(DROP|TRUNCATE)\\b|\\bDELETE\\s+FROM\\b(?![\\s\\S]*\\bWHERE\\b)"
+    requireApproval: true
+    riskLevel: critical
+  - id: approval-production-deploy
+    description: Require approval for production deployment keywords.
+    actionType: deployment
+    commandRegex: "\\b(prod|production|release|deploy)\\b"
+    requireApproval: true
+    riskLevel: high
+  - id: approval-github-merge-release-tag
+    description: Require approval for GitHub merge, release, or tag operations.
+    actionType: git_operation
+    commandRegex: "\\b(merge|release|tag|gh\\s+pr\\s+merge|gh\\s+release)\\b"
+    requireApproval: true
+    riskLevel: high
+  - id: approval-large-diff
+    description: Require review for diffs changing more than 20 files.
+    filesChangedGt: 20
+    requireApproval: true
+    requireReviewerRole: true
+    riskLevel: medium

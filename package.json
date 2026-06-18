@@ -1,0 +1,38 @@
+{
+  "name": "agentdock",
+  "version": "0.1.0",
+  "private": true,
+  "description": "AgentDock: a local-first human-in-the-loop control plane for AI coding agents.",
+  "type": "module",
+  "packageManager": "pnpm@9.15.4",
+  "scripts": {
+    "dev": "pnpm -r --parallel --filter @agentdock/api --filter @agentdock/web dev",
+    "dev:api": "pnpm --filter @agentdock/api dev",
+    "dev:web": "pnpm --filter @agentdock/web dev",
+    "dev:mcp": "pnpm --filter @agentdock/mcp-server dev",
+    "build": "pnpm -r build",
+    "lint": "eslint . --max-warnings=0",
+    "format": "prettier --write .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:integration": "RUN_DB_TESTS=true vitest run apps/api/tests/integration.test.ts",
+    "e2e": "playwright test",
+    "db:generate": "pnpm --filter @agentdock/db db:generate",
+    "db:push": "pnpm --filter @agentdock/db db:push",
+    "db:migrate": "pnpm --filter @agentdock/db db:migrate",
+    "db:seed": "pnpm --filter @agentdock/db db:seed"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.45.3",
+    "@types/node": "^20.14.15",
+    "@typescript-eslint/eslint-plugin": "^7.18.0",
+    "@typescript-eslint/parser": "^7.18.0",
+    "eslint": "^8.57.0",
+    "eslint-config-next": "^14.2.5",
+    "eslint-config-prettier": "^9.1.0",
+    "prettier": "^3.3.3",
+    "tsx": "^4.19.1",
+    "typescript": "^5.5.4",
+    "vitest": "^2.0.5"
+  }
+}
