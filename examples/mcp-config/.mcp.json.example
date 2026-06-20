@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "agentdock": {
+      "url": "http://localhost:4010/mcp",
+      "headers": {
+        "Authorization": "Bearer ${AGENTDOCK_AGENT_TOKEN}"
+      }
+    }
+  }
+}
