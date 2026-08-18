@@ -1,3 +1,5 @@
+[![MseeP.ai Security Assessment Badge](https://mseep.net/pr/mike-jenkins-org-agentdock-badge.png)](https://mseep.ai/app/mike-jenkins-org-agentdock)
+
 # AgentDock
 
 AgentDock is an original, open-source, self-hostable control plane for AI coding agents. It is **not** an LLM agent. It wraps agents such as Claude Code, Codex, Gemini CLI, OpenHands, LangGraph agents, OpenAI Agents SDK agents, or custom scripts with durable human approvals, task queues, artifacts, policy enforcement, realtime updates, and an append-only audit timeline.
